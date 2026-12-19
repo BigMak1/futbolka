@@ -16,14 +16,14 @@ interface AnalyticsModalProps {
 
 const FUNNEL_METRICS: { key: AnalyticsEventName; label: string }[] = [
   { key: 'view_landing', label: 'Просмотры лендинга' },
-  { key: 'open_constructor', label: 'Переходы в конструктор' },
-  { key: 'click_pure_base_cta', label: 'Клики «Чистая база»' },
-  { key: 'upload_custom_print', label: 'Загрузки своего принта' },
+  { key: 'open_constructor', label: 'Открытия конструктора' },
+  { key: 'switch_garment_side', label: 'Смены ракурсов' },
+  { key: 'add_design_layer', label: 'Добавления слоёв' },
+  { key: 'enable_wholesale_mode', label: 'Включения опта' },
   { key: 'add_to_cart', label: 'Добавления в корзину' },
   { key: 'submit_order', label: 'Создано заказов' },
+  { key: 'submit_wholesale_lead', label: 'Заявки на B2B-мерч' },
   { key: 'click_telegram_order', label: 'Переходы в Telegram' },
-  { key: 'open_size_guide', label: 'Открытия замеров' },
-  { key: 'toggle_designer_help', label: 'Клики «Дизайнер +500 ₽»' },
 ];
 
 export function AnalyticsModal({ open, onClose }: AnalyticsModalProps) {
@@ -86,7 +86,9 @@ export function AnalyticsModal({ open, onClose }: AnalyticsModalProps) {
         </span>
         <span>
           Яндекс.Метрика:{' '}
-          <strong>{SITE_CONFIG.ymCounterId ? `#${SITE_CONFIG.ymCounterId}` : 'не задана (VITE_YM_COUNTER_ID)'}</strong>
+          <strong>
+            {SITE_CONFIG.ymCounterId ? `#${SITE_CONFIG.ymCounterId}` : 'не задана (VITE_YM_COUNTER_ID)'}
+          </strong>
         </span>
         {utmEntries.length > 0 && (
           <span>

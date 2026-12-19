@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { GARMENTS, SITE_CONFIG, formatRub } from '../config/site';
-import { calculateCartTotals, getDesignPrintLabel, getDesignUnitPrice } from '../lib/order';
+import { calculateCartPricing, calculateItemPricing } from '../lib/pricing';
+import { formatSizesSummary, getDesignSidesSummary } from '../lib/order';
 import type { CartItem, CustomerCheckoutForm, DeliveryMethod } from '../types/store';
 
 interface CheckoutViewProps {
@@ -31,7 +32,7 @@ export function CheckoutView({ items, onSubmitOrder, onGoToStudio }: CheckoutVie
   const contactRef = useRef<HTMLInputElement | null>(null);
   const addressRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const { subtotal, deliveryCost, total } = calculateCartTotals(items, form.deliveryMethod);
+  const totals = calculateCartPricing(items, form.deliveryMethod);
 
   const validateField = (field: keyof FormErrors, state: CustomerCheckoutForm): string | undefined => {
     if (field === 'customerName') {
@@ -143,7 +144,6 @@ export function CheckoutView({ items, onSubmitOrder, onGoToStudio }: CheckoutVie
 
         <form className="checkout-form-layout" method="POST" noValidate onSubmit={handleSubmit}>
           <div className="checkout-cards-col">
-            {/* 01 CONTACTS */}
             <div className="checkout-card">
               <div className="checkout-card-head">
                 <h2 className="checkout-card-title">01 Контакты</h2>
@@ -224,7 +224,7 @@ export function CheckoutView({ items, onSubmitOrder, onGoToStudio }: CheckoutVie
                   name="comment"
                   type="text"
                   enterKeyHint="done"
-                  placeholder="Пожелания по принту, размеру или срокам"
+                  placeholder="Пожелания по принту, срокам или подарочной упаковке"
                   className="field-input"
                   value={form.comment}
                   onChange={(e) => handleFieldChange('comment', e.target.value)}
@@ -237,7 +237,6 @@ export function CheckoutView({ items, onSubmitOrder, onGoToStudio }: CheckoutVie
               </p>
             </div>
 
-            {/* 02 DELIVERY */}
             <div className="checkout-card">
               <fieldset className="delivery-fieldset">
                 <legend className="delivery-legend">02 Доставка</legend>
@@ -313,25 +312,24 @@ export function CheckoutView({ items, onSubmitOrder, onGoToStudio }: CheckoutVie
             </div>
           </div>
 
-          {/* ORDER SUMMARY */}
           <aside className="summary-card" aria-label="Сводка заказа">
             <h2 className="summary-title">Твой заказ</h2>
 
             <div className="checkout-summary-items">
               {items.map((item) => {
                 const garment = GARMENTS[item.design.garmentId];
-                const unitPrice = getDesignUnitPrice(item.design);
+                const p = calculateItemPricing(item.design, item.sizes);
                 return (
                   <div key={item.id}>
                     <div className="checkout-mini-item">
                       <strong>{garment.title}</strong>
                       <span>
-                        × {item.quantity} · {formatRub(unitPrice * item.quantity)}
+                        × {p.actualQty} · {formatRub(p.lineTotal)}
                       </span>
                     </div>
                     <div className="checkout-mini-meta">
-                      {getDesignPrintLabel(item.design)} · Размер {item.design.size}
-                      {item.design.designerHelp ? ' · +дизайнер' : ''}
+                      {getDesignSidesSummary(item.design)} · {formatSizesSummary(item.sizes)}
+                      {p.discountPercent > 0 ? ` · −${p.discountPercent}%` : ''}
                     </div>
                   </div>
                 );
@@ -339,18 +337,25 @@ export function CheckoutView({ items, onSubmitOrder, onGoToStudio }: CheckoutVie
             </div>
 
             <div className="summary-row">
-              <span className="summary-row-muted">Товары</span>
-              <strong>{formatRub(subtotal)}</strong>
+              <span className="summary-row-muted">Изделия ({totals.totalQty} шт.)</span>
+              <strong>{formatRub(totals.itemsSubtotal)}</strong>
             </div>
+
+            {totals.designServicesTotal > 0 && (
+              <div className="summary-row">
+                <span className="summary-row-muted">Услуги дизайнера</span>
+                <strong>+{formatRub(totals.designServicesTotal)}</strong>
+              </div>
+            )}
 
             <div className="summary-row">
               <span className="summary-row-muted">Доставка</span>
-              <strong>{deliveryCost === 0 ? 'Бесплатно' : formatRub(deliveryCost)}</strong>
+              <strong>{totals.deliveryCost === 0 ? 'Бесплатно' : formatRub(totals.deliveryCost)}</strong>
             </div>
 
             <div className="summary-total-row">
               <strong>Итого</strong>
-              <span className="summary-total-val">{formatRub(total)}</span>
+              <span className="summary-total-val">{formatRub(totals.total)}</span>
             </div>
 
             <button
@@ -358,7 +363,7 @@ export function CheckoutView({ items, onSubmitOrder, onGoToStudio }: CheckoutVie
               className="btn btn-primary btn-lg btn-full"
               disabled={submitting}
             >
-              Оформить заказ на {formatRub(total)} ↗
+              Оформить заказ на {formatRub(totals.total)} ↗
             </button>
 
             <p className="field-hint">

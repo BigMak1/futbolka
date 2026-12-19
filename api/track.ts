@@ -16,9 +16,13 @@ const ALLOWED_EVENTS = new Set([
   'open_constructor',
   'click_collection_print',
   'select_garment',
+  'switch_garment_side',
   'select_print',
+  'add_design_layer',
   'upload_custom_print',
   'toggle_designer_help',
+  'enable_wholesale_mode',
+  'submit_wholesale_lead',
   'open_size_guide',
   'add_to_cart',
   'remove_from_cart',
@@ -65,12 +69,24 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
     const botToken = process.env.TELEGRAM_BOT_TOKEN;
     const chatId = process.env.TELEGRAM_CHAT_ID;
-    if (botToken && chatId && (name === 'submit_order' || name === 'click_telegram_order')) {
+    if (
+      botToken &&
+      chatId &&
+      (name === 'submit_order' || name === 'submit_wholesale_lead' || name === 'click_telegram_order')
+    ) {
       const props = logRecord.props as Record<string, unknown>;
+      const title =
+        name === 'submit_wholesale_lead'
+          ? 'Новая B2B-заявка на мерч в futbolka®'
+          : name === 'submit_order'
+            ? 'Новый заказ в futbolka® MVP'
+            : 'Переход клиента в Telegram';
+
       const text = [
-        name === 'submit_order' ? 'Новый заказ в futbolka® MVP' : 'Переход клиента в Telegram',
+        title,
         props.orderId ? `Заказ: ${String(props.orderId)}` : '',
         props.total ? `Сумма: ${String(props.total)} ₽` : '',
+        props.qty ? `Тираж: ${String(props.qty)} шт.` : '',
         props.summary ? `Состав: ${String(props.summary)}` : '',
         props.delivery ? `Доставка: ${String(props.delivery)}` : '',
       ]

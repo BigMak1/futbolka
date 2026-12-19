@@ -7,9 +7,13 @@ export type AnalyticsEventName =
   | 'open_constructor'
   | 'click_collection_print'
   | 'select_garment'
+  | 'switch_garment_side'
   | 'select_print'
+  | 'add_design_layer'
   | 'upload_custom_print'
   | 'toggle_designer_help'
+  | 'enable_wholesale_mode'
+  | 'submit_wholesale_lead'
   | 'open_size_guide'
   | 'add_to_cart'
   | 'remove_from_cart'
@@ -155,14 +159,12 @@ export function trackEvent(
     // ignore storage errors
   }
 
-  // 1. Vercel Web Analytics custom events (safe no-op if unavailable)
   try {
     vercelTrack(name, { ...props, ...(utm.utm_source ? { utm_source: utm.utm_source } : {}) });
   } catch {
     // ignore
   }
 
-  // 2. Yandex.Metrika reachGoal when configured
   const counterId = Number(SITE_CONFIG.ymCounterId);
   if (Number.isFinite(counterId) && counterId > 0 && typeof window.ym === 'function') {
     try {
@@ -172,7 +174,6 @@ export function trackEvent(
     }
   }
 
-  // 3. Lightweight Vercel Serverless Logger (/api/track)
   if (typeof window !== 'undefined' && typeof fetch === 'function') {
     fetch('/api/track', {
       method: 'POST',
@@ -180,7 +181,7 @@ export function trackEvent(
       body: JSON.stringify(entry),
       keepalive: true,
     }).catch(() => {
-      // silent fallback during local Vite dev without vercel dev
+      // silent fallback during local Vite dev
     });
   }
 }

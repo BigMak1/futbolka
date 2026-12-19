@@ -54,6 +54,9 @@ export function Layout({
               <a href="#prints-collection" className="nav-link">
                 Принты
               </a>
+              <a href="#wholesale-b2b" className="nav-link">
+                Мерч и опт
+              </a>
               <a href="#how-it-works" className="nav-link">
                 Как это работает
               </a>
@@ -108,14 +111,12 @@ export function Layout({
             <div className="footer-landing">
               <div>
                 <p className="footer-brand">{SITE_CONFIG.brandName}</p>
-                <p className="footer-tagline">Одежда с твоим характером. Плотный хлопок 350 г/м².</p>
+                <p className="footer-tagline">
+                  Плотный хлопок 350 г/м², кастомные принты и мерч от 5 штук.
+                </p>
               </div>
               <div className="footer-actions">
-                <button
-                  type="button"
-                  className="footer-metrics-btn"
-                  onClick={onOpenAnalytics}
-                >
+                <button type="button" className="footer-metrics-btn" onClick={onOpenAnalytics}>
                   Метрики MVP
                 </button>
                 <button
@@ -131,11 +132,7 @@ export function Layout({
             <div className="footer-compact">
               <span>FUTBOLKA®  /  СТУДИЯ ПЕЧАТИ</span>
               <div className="footer-actions">
-                <button
-                  type="button"
-                  className="footer-metrics-btn"
-                  onClick={onOpenAnalytics}
-                >
+                <button type="button" className="footer-metrics-btn" onClick={onOpenAnalytics}>
                   Метрики MVP
                 </button>
                 <span className="footer-muted">

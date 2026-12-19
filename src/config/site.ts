@@ -1,21 +1,74 @@
-import type { GarmentId, PrintTemplateId, SizeCode } from '../types/store';
+import type { GarmentId, GarmentSide, PrintTemplateId, SizeCode } from '../types/store';
 
 const rawTelegramUsername =
-  (import.meta.env.VITE_TELEGRAM_USERNAME as string | undefined) || 'brrezhnev';
+  (typeof import.meta !== 'undefined' &&
+    (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_TELEGRAM_USERNAME) ||
+  'brrezhnev';
+
+const rawYmCounterId =
+  (typeof import.meta !== 'undefined' &&
+    (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_YM_COUNTER_ID) ||
+  '';
 
 export const SITE_CONFIG = {
   brandName: 'futbolka®',
   telegramUsername: rawTelegramUsername.replace(/^@/, '').trim() || 'brrezhnev',
-  ymCounterId: ((import.meta.env.VITE_YM_COUNTER_ID as string | undefined) || '').trim(),
+  ymCounterId: rawYmCounterId.trim(),
   pickupAddress: 'Санкт-Петербург, Кронверкский пр., 49 (выдача по договорённости)',
   productionLeadTime: '2–4 рабочих дня',
   prices: {
-    tee: 2290,
-    hoodie: 4390,
+    /** Чистая база без принта (розница) */
+    teeBase: 1890,
+    hoodieBase: 3990,
+    /** Базовая ставка B2B при тираже 30+ шт. (со стандартным принтом даёт ровно 1 590 ₽ и 3 190 ₽ из финмодели) */
+    teeB2BBase30: 1310,
+    hoodieB2BBase30: 2910,
+    /** Тарифы нанесения DTF (в целых рублях) */
+    smallPrint: 250,
+    standardPrint: 400,
+    largePrint: 600,
+    sleevePrint: 250,
+    extraLayerSameSide: 150,
+    /** Разовые услуги дизайнера на 1 макет (не умножаются на тираж) */
     designerHelp: 500,
+    b2bDesignPackage: 3000,
+    /** Доставка */
     courierDelivery: 390,
   },
 } as const;
+
+export const SIZES: SizeCode[] = ['S', 'M', 'L', 'XL'];
+
+export interface SideMeta {
+  id: GarmentSide;
+  label: string;
+  shortLabel: string;
+  isSleeve: boolean;
+}
+
+export const GARMENT_SIDES: SideMeta[] = [
+  { id: 'front', label: 'Спереди', shortLabel: 'Спереди', isSleeve: false },
+  { id: 'back', label: 'Сзади', shortLabel: 'Сзади', isSleeve: false },
+  { id: 'leftSleeve', label: 'Левый рукав', shortLabel: 'Слева', isSleeve: true },
+  { id: 'rightSleeve', label: 'Правый рукав', shortLabel: 'Справа', isSleeve: true },
+];
+
+export const SIDE_LABEL_MAP: Record<GarmentSide, string> = {
+  front: 'Спереди',
+  back: 'Сзади',
+  leftSleeve: 'Левый рукав',
+  rightSleeve: 'Правый рукав',
+};
+
+export interface SideZoneSpec {
+  image: string;
+  zone: {
+    topPercent: number;
+    leftPercent: number;
+    widthPercent: number;
+    heightPercent: number;
+  };
+}
 
 export interface GarmentSpec {
   id: GarmentId;
@@ -25,14 +78,10 @@ export interface GarmentSpec {
   fabricLine: string;
   density: string;
   fit: string;
-  price: number;
+  basePrice: number;
+  b2bTargetPrice: number;
   studioImage: string;
-  previewZone: {
-    topPercent: number;
-    leftPercent: number;
-    widthPercent: number;
-    heightPercent: number;
-  };
+  sides: Record<GarmentSide, SideZoneSpec>;
 }
 
 export const GARMENTS: Record<GarmentId, GarmentSpec> = {
@@ -44,13 +93,26 @@ export const GARMENTS: Record<GarmentId, GarmentSpec> = {
     fabricLine: 'Белая · хлопок 350 г/м² · boxy-посадка',
     density: '350 г/м²',
     fit: 'Boxy-силуэт',
-    price: SITE_CONFIG.prices.tee,
+    basePrice: SITE_CONFIG.prices.teeBase,
+    b2bTargetPrice: 1590,
     studioImage: '/assets/studio-white-tee.png',
-    previewZone: {
-      topPercent: 34,
-      leftPercent: 50,
-      widthPercent: 28,
-      heightPercent: 30,
+    sides: {
+      front: {
+        image: '/assets/studio-white-tee.png',
+        zone: { topPercent: 25, leftPercent: 50, widthPercent: 40, heightPercent: 48 },
+      },
+      back: {
+        image: '/assets/studio-white-tee-back.png',
+        zone: { topPercent: 22, leftPercent: 50, widthPercent: 42, heightPercent: 52 },
+      },
+      leftSleeve: {
+        image: '/assets/studio-white-tee-left.png',
+        zone: { topPercent: 45, leftPercent: 50, widthPercent: 26, heightPercent: 26 },
+      },
+      rightSleeve: {
+        image: '/assets/studio-white-tee-right.png',
+        zone: { topPercent: 45, leftPercent: 50, widthPercent: 26, heightPercent: 26 },
+      },
     },
   },
   hoodie: {
@@ -61,13 +123,26 @@ export const GARMENTS: Record<GarmentId, GarmentSpec> = {
     fabricLine: 'Синее · плотный футер 460 г/м² · оверсайз',
     density: '460 г/м²',
     fit: 'Свободный оверсайз',
-    price: SITE_CONFIG.prices.hoodie,
+    basePrice: SITE_CONFIG.prices.hoodieBase,
+    b2bTargetPrice: 3190,
     studioImage: '/assets/studio-blue-hoodie.png',
-    previewZone: {
-      topPercent: 36,
-      leftPercent: 50,
-      widthPercent: 25,
-      heightPercent: 24,
+    sides: {
+      front: {
+        image: '/assets/studio-blue-hoodie.png',
+        zone: { topPercent: 32, leftPercent: 50, widthPercent: 36, heightPercent: 28 },
+      },
+      back: {
+        image: '/assets/studio-blue-hoodie-back.png',
+        zone: { topPercent: 32, leftPercent: 50, widthPercent: 40, heightPercent: 44 },
+      },
+      leftSleeve: {
+        image: '/assets/studio-blue-hoodie-left.png',
+        zone: { topPercent: 46, leftPercent: 50, widthPercent: 16, heightPercent: 34 },
+      },
+      rightSleeve: {
+        image: '/assets/studio-blue-hoodie-right.png',
+        zone: { topPercent: 46, leftPercent: 50, widthPercent: 16, heightPercent: 34 },
+      },
     },
   },
 };
@@ -188,5 +263,5 @@ export function recommendSizeByHeight(heightCm: number, preferLoose: boolean): S
 }
 
 export function formatRub(amount: number): string {
-  return `${amount.toLocaleString('ru-RU')} ₽`;
+  return `${Math.round(amount).toLocaleString('ru-RU')} ₽`;
 }

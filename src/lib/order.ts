@@ -1,45 +1,75 @@
-import { GARMENTS, PRINT_MAP, SITE_CONFIG, formatRub } from '../config/site';
-import type { CartItem, CompletedOrder, CustomerCheckoutForm, StudioDesign } from '../types/store';
+import { GARMENTS, PRINT_MAP, SIDE_LABEL_MAP, SITE_CONFIG, SIZES, formatRub } from '../config/site';
+import {
+  ALL_SIDES,
+  calculateCartPricing,
+  calculateItemPricing,
+  getActiveLayers,
+  getTotalActiveLayersCount,
+} from './pricing';
+import type {
+  CartItem,
+  CompletedOrder,
+  CustomerCheckoutForm,
+  DesignLayer,
+  SizeQuantities,
+  StudioDesign,
+} from '../types/store';
 
-export function getDesignPrintLabel(design: StudioDesign): string {
-  if (design.printMode === 'template' && design.templateId) {
-    const base = `Шаблон «${PRINT_MAP[design.templateId].name}»`;
-    return design.caption.trim() ? `${base} + подпись «${design.caption.trim()}»` : base;
+export function formatSizesSummary(sizes: SizeQuantities): string {
+  const parts: string[] = [];
+  for (const s of SIZES) {
+    const qty = Math.max(0, Math.floor(sizes[s] || 0));
+    if (qty > 0) {
+      parts.push(`${s}×${qty}`);
+    }
   }
-  if (design.printMode === 'custom' && design.customPrintDataUrl) {
-    const fileLabel = design.customPrintName ? `Свой принт (${design.customPrintName})` : 'Свой принт';
-    return design.caption.trim() ? `${fileLabel} + подпись «${design.caption.trim()}»` : fileLabel;
-  }
-  if (design.caption.trim()) {
-    return `Текстовый принт «${design.caption.trim()}»`;
-  }
-  return 'Без принта (чистая база)';
+  return parts.length > 0 ? parts.join(', ') : 'не выбран';
 }
 
-export function getDesignUnitPrice(design: StudioDesign): number {
-  const base = GARMENTS[design.garmentId].price;
-  const designerAdd = design.designerHelp ? SITE_CONFIG.prices.designerHelp : 0;
-  return base + designerAdd;
+export function formatLayerSpec(layer: DesignLayer): string {
+  const rotPart = layer.rotation !== 0 ? `, поворот ${layer.rotation}°` : '';
+  const sizePart = `масштаб ${layer.scale}%${rotPart}`;
+
+  if (layer.kind === 'template' && layer.templateId) {
+    return `шаблон «${PRINT_MAP[layer.templateId].name}» (${sizePart})`;
+  }
+  if (layer.kind === 'upload') {
+    return `свой файл «${layer.fileName || 'изображение'}» (${sizePart})`;
+  }
+  if (layer.kind === 'text') {
+    return `надпись «${(layer.text || '').trim()}» (${layer.fontFamily || 'Unbounded'}, ${sizePart})`;
+  }
+  return 'слой';
 }
 
-export function calculateCartTotals(
-  items: CartItem[],
-  deliveryMethod: 'pickup' | 'courier'
-): { subtotal: number; deliveryCost: number; total: number; totalQty: number } {
-  const subtotal = items.reduce(
-    (sum, item) => sum + getDesignUnitPrice(item.design) * item.quantity,
-    0
+export function getDesignSidesSummary(design: StudioDesign): string {
+  const activeSides = ALL_SIDES.filter((side) => getActiveLayers(design.layersBySide[side]).length > 0);
+  if (activeSides.length === 0) {
+    return 'Чистая база (без принта)';
+  }
+  return activeSides
+    .map((side) => {
+      const count = getActiveLayers(design.layersBySide[side]).length;
+      return count > 1 ? `${SIDE_LABEL_MAP[side]} (${count})` : SIDE_LABEL_MAP[side];
+    })
+    .join(' + ');
+}
+
+export function getDesignDetailedLines(design: StudioDesign): string[] {
+  const lines: string[] = [];
+  for (const side of ALL_SIDES) {
+    const active = getActiveLayers(design.layersBySide[side]);
+    if (active.length === 0) continue;
+    const desc = active.map(formatLayerSpec).join('; ');
+    lines.push(`   • ${SIDE_LABEL_MAP[side]}: ${desc}`);
+  }
+  return lines;
+}
+
+export function hasCustomUploads(design: StudioDesign): boolean {
+  return ALL_SIDES.some((side) =>
+    getActiveLayers(design.layersBySide[side]).some((layer) => layer.kind === 'upload')
   );
-  const totalQty = items.reduce((sum, item) => sum + item.quantity, 0);
-  const deliveryCost =
-    items.length === 0 || deliveryMethod === 'pickup' ? 0 : SITE_CONFIG.prices.courierDelivery;
-
-  return {
-    subtotal,
-    deliveryCost,
-    total: subtotal + deliveryCost,
-    totalQty,
-  };
 }
 
 export function createOrderObject(
@@ -47,36 +77,57 @@ export function createOrderObject(
   customer: CustomerCheckoutForm
 ): CompletedOrder {
   const orderNum = Math.floor(1000 + Math.random() * 9000);
-  const orderId = `FT-${orderNum}`;
-  const { subtotal, deliveryCost, total } = calculateCartTotals(items, customer.deliveryMethod);
-  const hasCustomUpload = items.some(
-    (item) => item.design.printMode === 'custom' && Boolean(item.design.customPrintDataUrl)
-  );
+  const pricing = calculateCartPricing(items, customer.deliveryMethod);
+  const isWholesale = pricing.totalQty >= 5;
+  const orderId = isWholesale ? `FT-B2B-${orderNum}` : `FT-${orderNum}`;
+  const hasCustomUpload = items.some((item) => hasCustomUploads(item.design));
 
-  const itemLines = items.map((item, idx) => {
+  const itemBlocks: string[] = [];
+  items.forEach((item, idx) => {
     const garment = GARMENTS[item.design.garmentId];
-    const printLabel = getDesignPrintLabel(item.design);
-    const unitPrice = getDesignUnitPrice(item.design);
-    const designerNote = item.design.designerHelp ? ', +доработка дизайнером (+500 ₽)' : '';
-    return `${idx + 1}. ${garment.title} (${garment.density}), размер ${item.design.size}, ${printLabel}${designerNote} × ${item.quantity} шт. — ${formatRub(unitPrice * item.quantity)}`;
+    const p = calculateItemPricing(item.design, item.sizes);
+    const totalLayers = getTotalActiveLayersCount(item.design);
+    const sizeText = formatSizesSummary(item.sizes);
+    const discountNote =
+      p.discountPercent > 0 ? ` [${p.discountLabel}: ${formatRub(p.finalUnitPrice)}/шт.]` : '';
+    const serviceNote =
+      item.design.designService === 'b2b_package_3000'
+        ? '\n   • Дизайн-пакет мерча B2B: +3 000 ₽ (разово)'
+        : item.design.designService === 'prep_500'
+          ? '\n   • Доработка макета дизайнером: +500 ₽ (разово)'
+          : '';
+
+    const layerLines =
+      totalLayers === 0
+        ? ['   • Нанесение: без принта (чистая база)']
+        : getDesignDetailedLines(item.design);
+
+    itemBlocks.push(
+      [
+        `${idx + 1}. ${garment.title} (${garment.density}) — ${p.actualQty} шт. (${sizeText})${discountNote} = ${formatRub(p.lineTotal)}`,
+        ...layerLines,
+      ].join('\n') + serviceNote
+    );
   });
 
   const deliveryLine =
     customer.deliveryMethod === 'pickup'
       ? `Самовывоз (${SITE_CONFIG.pickupAddress}) — Бесплатно`
-      : `Курьер / СДЭК (${customer.address.trim() || 'адрес уточню в чате'}) — ${formatRub(deliveryCost)}`;
+      : `Курьер / СДЭК (${customer.address.trim() || 'адрес уточню в чате'}) — ${formatRub(pricing.deliveryCost)}`;
 
   const messageLines = [
-    `Привет! Хочу оформить заказ в ${SITE_CONFIG.brandName} (${orderId}):`,
+    `Привет! Хочу оформить ${isWholesale ? 'оптовый заказ' : 'заказ'} в ${SITE_CONFIG.brandName} (${orderId}):`,
     '',
-    ...itemLines,
+    ...itemBlocks,
     '',
+    `Всего изделий: ${pricing.totalQty} шт.`,
+    pricing.totalSavings > 0 ? `Экономия за опт: −${formatRub(pricing.totalSavings)}` : '',
     `Доставка: ${deliveryLine}`,
-    `Итого: ${formatRub(total)}`,
+    `Итого: ${formatRub(pricing.total)}`,
     `Имя: ${customer.customerName.trim()}`,
     `Контакт: ${customer.contact.trim()}`,
     customer.comment.trim() ? `Комментарий: ${customer.comment.trim()}` : '',
-    hasCustomUpload ? '📎 Свой файл принта прикреплю следующим сообщением.' : '',
+    hasCustomUpload ? '📎 Исходные файлы загруженных принтов прикреплю следующим сообщением.' : '',
   ].filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''));
 
   const telegramMessage = messageLines.join('\n').trim();
@@ -89,9 +140,10 @@ export function createOrderObject(
     createdAt: new Date().toISOString(),
     items,
     customer,
-    subtotal,
-    deliveryCost,
-    total,
+    subtotal: pricing.subtotal,
+    deliveryCost: pricing.deliveryCost,
+    total: pricing.total,
+    totalQty: pricing.totalQty,
     hasCustomUpload,
     telegramMessage,
     telegramUrl,
