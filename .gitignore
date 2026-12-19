@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Vercel
+.vercel/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Internal course docs & financial model (keep private)
+.ai/
+
+# OS & editor
+.DS_Store
+*.log
+
+# AI
+.ai/

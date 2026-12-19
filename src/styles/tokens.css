@@ -1,0 +1,59 @@
+:root {
+  /* Palette (Figma futbolka® Design System) */
+  --bg-page: #fbfaf7;
+  --bg-surface: #ffffff;
+  --bg-muted: #f0efeb;
+  --bg-stage: #eceef2;
+  --bg-stage-bar: #f7f8fa;
+  --bg-hero-media: #ededed;
+  --bg-input: #f6f7f9;
+  --bg-dark: #17181d;
+
+  --text-primary: #17181d;
+  --text-secondary: #505560;
+  --text-on-dark: #ffffff;
+  --text-on-dark-muted: #d5d6df;
+
+  --border-light: #e1e1e5;
+  --border-subtle: #dddde0;
+  --border-strong: #17181d;
+
+  --accent-blue: #0749ee;
+  --accent-blue-hover: #053bd0;
+  --accent-blue-soft: #edf2ff;
+  --accent-blue-dashed: #7592df;
+
+  --swatch-orbit: #dce6ff;
+  --swatch-bloom: #f9dfd1;
+  --swatch-wave: #e4e7db;
+  --swatch-sunset: #f5e4db;
+
+  --danger: #d92d20;
+  --danger-bg: #fef3f2;
+  --success: #067647;
+  --success-bg: #ecfdf3;
+
+  /* Typography */
+  --font-display: 'Unbounded', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Radii */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+
+  /* Shadows & Motion */
+  --shadow-card: 0 1px 2px rgba(23, 24, 29, 0.04);
+  --shadow-hover: 0 12px 30px rgba(23, 24, 29, 0.08);
+  --shadow-dialog: 0 24px 64px rgba(23, 24, 29, 0.22);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Layout */
+  --container-max: 1440px;
+  --gutter-desktop: 64px;
+  --gutter-tablet: 32px;
+  --gutter-mobile: 20px;
+}
